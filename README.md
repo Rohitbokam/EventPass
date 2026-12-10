@@ -119,6 +119,12 @@ cd EventPass
    - Enable **Firebase Authentication** (Email/Password and Email Link if used).
    - Configure your **OAuth 2.0 Client ID** and **OAuth Consent Screen** (with Drive API scopes if extending remote Drive API uploads).
 
+#### Firebase applet (web) API key
+
+The `apiKey` field in [`firebase-applet-config.json`](firebase-applet-config.json) contains a placeholder. If you run the Firebase applet, open your Firebase project settings, select the web app registered for that project, and copy its SDK configuration. Replace `YOUR_FIREBASE_WEB_API_KEY` only in your local copy of `firebase-applet-config.json`, or supply the config through your deployment environment. Keep the placeholder in Git. Use a replacement key if the previous one was exposed.
+
+For the native Android app, use your Firebase Android app’s `google-services.json` at `app/google-services.json` as described above. The applet config does not replace that file.
+
 ### 3. Environment Secrets (`.env`)
 This project uses the **Secrets Gradle Plugin** configured to read from `.env` (with `.env.example` as defaults).
 If you add API keys accessed via `BuildConfig`:
