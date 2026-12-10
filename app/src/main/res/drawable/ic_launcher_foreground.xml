@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Group strictly within 66dp Safe Area -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54">
+
+        <!-- Top curved stroke of E -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M 38,36 C 37,32 46,28.5 71,26.5" />
+
+        <!-- Main vertical spine & bottom loop of E connecting into p -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M 50.5,27.5 C 47.5,42 43,57 42,68 C 41.5,72.5 43,74.5 46,74.2 C 50,73.5 54.5,69 62,60" />
+
+        <!-- Middle horizontal crossbar of E -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M 35,51.5 L 61.5,45.5" />
+
+        <!-- Long descending vertical stem of p -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M 66,43.5 L 59,84" />
+
+        <!-- Right looped bowl of p -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M 63,56 C 65,50 68,44.5 70.5,44.5 C 72.8,44.5 73.5,47.5 73.5,50.2 C 73.5,54.8 70,59.5 61.5,61" />
+
+    </group>
+</vector>

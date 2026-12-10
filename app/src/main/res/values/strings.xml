@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">EventsPass</string>
+    <string name="events_title">Events</string>
+    <string name="create_event_title">Create Event</string>
+    <string name="verify_ticket_title">Verify Ticket</string>
+    <string name="settings_title">Settings</string>
+</resources>

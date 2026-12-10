@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="cache_tickets" path="tickets/" />
+    <files-path name="files_tickets" path="tickets/" />
+    <external-cache-path name="ext_cache_tickets" path="tickets/" />
+    <external-files-path name="ext_files_tickets" path="tickets/" />
+</paths>
