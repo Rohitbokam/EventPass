@@ -102,12 +102,12 @@ app/src/main/java/com/example/
 
 ### Prerequisites
 - **Android Studio** (Meerkat / Narwhal or newer with AGP `9.1.1` support)
-- **JDK 11** (configured in `compileOptions`)
-- **Android SDK** (`minSdk 24`, `targetSdk 36`, `compileSdk 36`)
+- **JDK 17 or newer** to run Gradle (the app targets Java 11 bytecode)
+- **Android SDK Platform 36.1** (`minSdk 24`, `targetSdk 36`, `compileSdk` 36 with minor API level 1)
 
 ### 1. Clone the Repository
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Rohitbokam/EventPass.git
 cd EventPass
 ```
 
@@ -134,6 +134,8 @@ cp .env.example .env
 ```
 
 ### 4. Build & Run
+The included wrapper uses Gradle 9.3.1. On Windows PowerShell, run `.\gradlew.bat assembleDebug`.
+
 Build the debug APK from the command line or Android Studio:
 ```bash
 ./gradlew assembleDebug
