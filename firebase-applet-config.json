@@ -1,7 +1,7 @@
 {
   "projectId": "gen-lang-client-0768821182",
   "appId": "1:1010478972362:web:60e5772356f1a40bc66333",
-  "apiKey": "AIzaSyBNmEydZ8qXhdF4GuPBuC9PmH4TforrZJU",
+  "apiKey": "YOUR_FIREBASE_WEB_API_KEY",
   "authDomain": "gen-lang-client-0768821182.firebaseapp.com",
   "storageBucket": "gen-lang-client-0768821182.firebasestorage.app",
   "messagingSenderId": "1010478972362",
