@@ -46,14 +46,32 @@ interface EventDao {
     @Query("SELECT * FROM guest_tickets WHERE eventId = :eventId ORDER BY id ASC")
     suspend fun getGuestsListForEvent(eventId: Long): List<GuestTicketEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEvent(event: EventEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGuests(guests: List<GuestTicketEntity>): List<Long>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGuest(guest: GuestTicketEntity): Long
+
+    @Transaction
+    suspend fun insertEventWithGuests(event: EventEntity, guests: List<GuestTicketEntity>): Long {
+        val id = insertEvent(event)
+        if (guests.isNotEmpty()) insertGuests(guests.map { it.copy(eventId = id) })
+        return id
+    }
+
+    // Atomic claim: only one callback can admit an unused ticket, and only while live.
+    @Query("""
+        UPDATE guest_tickets SET isVerified = 1, verifiedAt = :timestamp
+        WHERE id = :guestId AND isVerified = 0
+          AND EXISTS (
+              SELECT 1 FROM events
+              WHERE events.id = guest_tickets.eventId AND isLive = 1 AND isDraft = 0
+          )
+    """)
+    suspend fun claimVerification(guestId: Long, timestamp: Long): Int
 
     @Update
     suspend fun updateGuest(guest: GuestTicketEntity)

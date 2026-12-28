@@ -2,7 +2,18 @@
 
 An Android event management, digital pass dispatching, and rapid optical ticket verification application built with **Kotlin**, **Jetpack Compose**, and **Material Design 3**.
 
-EventsPass enables organizers to create events, import attendee rosters from spreadsheets or Google Forms, automatically dispatch single-use Morse-code & token admission passes via **SMS** and **Email**, and verify entry at the door using a **triple-engine optical camera scanner**.
+EventPass enables organizers to create events, import attendee rosters from spreadsheets or Google Forms, create single-use Morse-code & token admission passes with SMS dispatch and email-share intents, and verify entry at the door using a camera-based barcode/OCR scanner, Morse fallback and manual code entry.
+
+## Product evidence and testable demo
+
+EventPass was used at a college festival attended by **560 students** (organizer-reported usage; the original attendee roster and independent check-in counts are not published). When barcode scanning was unreliable, a Morse-code fallback kept the entry workflow usable. The case study distinguishes those reported facts from synthetic reproducible tests.
+
+- [Engineering case study](docs/CASE_STUDY.md)
+- [Run the isolated offline demo and verification checklist](docs/DEMO.md)
+- [Maintenance and release notes](CHANGELOG.md)
+- [Automated verification runs](https://github.com/Rohitbokam/EventPass/actions/workflows/android-build.yml)
+
+The portfolio demo is a separate Android application ID, `com.eventpass.app.demo`, with a local database and fictional sample guests. It uses the same Room repository and pass verification logic as the organizer app; no Firebase account, real attendee data, SMS, network or camera access is required. It is a **debug-signed demonstration build**, not a Play Store release, and does not replace the separately configured production app.
 
 ---
 
@@ -31,11 +42,11 @@ Built on **CameraX (`1280×720` HD)** with tap-to-focus metering, torch toggle, 
 1. **Google ML Kit Barcode Scanning**: Deep neural barcode recognition for QR codes, DataMatrix, Aztec, PDF417, Code 128, and Code 39 under glare, motion blur, or steep angles.
 2. **ZXing Multi-Orientation Fallback**: Direct YUV planar buffer decoding with Hybrid, Global Histogram, Inverted, and 90°/180°/270° rotation passes.
 3. **Google ML Kit Text Recognition (OCR) + Morse Decoder**: Extracts tokens directly from SMS/email text passes, URLs (`eventpass.app/ticket/...`), labeled headers (`Pass Code:`, `Admission Token:`), and dot-dash Morse strings.
-- **Fuzzy OCR Correction & Anti-Duplicate Lock**: Automatically resolves common optical misreads (`0/O/D/Q`, `1/I/L`, `8/B`, `5/S`, `2/Z`) in `EventRepository`, while permanently locking each ticket after first check-in to prevent duplicate entry.
+- **Exact Code Validation & Single-Device Duplicate Protection**: ambiguous or malformed codes are rejected rather than guessing. An atomic conditional Room update admits an unused ticket at most once while the event is live. An organizer can deliberately reset a check-in.
 
 ### 4. Authentication & Google Drive Backup
 - **Firebase Authentication** (`GoogleAuthManager`): Supports Email/Password sign-up with email verification, password reset, and passwordless email-link sign-in via deep links (`eventpass://` and `https://eventpass.app/finishSignUp`).
-- **Google Drive Backup Export** (`GoogleDriveManager`): Generates structured JSON backups (`events_backup.json`, `guests_passes_backup.json`) and a human-readable roster summary (`eventpass_summary.txt`) scoped to the signed-in user.
+- **Local Backup Export** (`GoogleDriveManager`): Generates structured JSON backups (`events_backup.json`, `guests_passes_backup.json`) and a human-readable roster summary (`eventpass_summary.txt`) stored in the app’s local files area. Remote Google Drive upload and account-scoped database isolation are not implemented.
 
 ---
 
@@ -136,7 +147,7 @@ cp .env.example .env
 ### 4. Build & Run
 The included wrapper uses Gradle 9.3.1. On Windows PowerShell, run `.\gradlew.bat assembleDebug`.
 
-Build the debug APK from the command line or Android Studio:
+Build the debug APK from the command line or Android Studio (Firebase configuration is necessary for organizer sign-in):
 ```bash
 ./gradlew assembleDebug
 ```
@@ -156,10 +167,10 @@ Declared in `app/src/main/AndroidManifest.xml`:
 
 ## Running Tests
 
-The test suite uses **JUnit 4** and **Robolectric** for fast local JVM verification without an emulator:
+The check-in regression suite uses JUnit 4 and Robolectric with an in-memory Room database. It covers parse formats, malformed and ambiguous inputs, inactive events, repeat entry, concurrent callbacks, a 560-record synthetic roster, token collisions and atomic admission. Emulator and physical camera verification are separate checks.
 
 ```bash
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest --tests 'com.example.util.PassCodeParserTest' --tests 'com.example.data.EventRepositoryTest'
 ```
 
 ---
