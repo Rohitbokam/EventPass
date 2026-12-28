@@ -1,0 +1,43 @@
+name: EventPass verification
+on:
+  push:
+    branches: [main, 'improve/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install project SDK
+        run: test -d "$ANDROID_HOME/platforms/android-36.1" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36.1"
+      - name: Build isolated demo and run check-in tests
+        run: ./gradlew :app:assembleDemo :app:testDebugUnitTest --tests 'com.example.util.PassCodeParserTest' --tests 'com.example.data.EventRepositoryTest' --no-daemon --no-configuration-cache
+      - name: Inspect demo package
+        run: |
+          apk=$(find app/build/outputs/apk/demo -name '*.apk' -print -quit)
+          test -s "$apk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx com.eventpass.app.demo
+          if "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions "$apk" | grep -E 'android.permission.(SEND_SMS|INTERNET|CAMERA)$'; then
+            echo "Demo requests a restricted capability"; exit 1
+          fi
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eventpass-demo-apk
+          path: app/build/outputs/apk/demo/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eventpass-test-evidence
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/

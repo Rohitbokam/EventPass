@@ -19,7 +19,6 @@ import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import java.nio.ByteBuffer
 import java.util.EnumMap
-import java.util.regex.Pattern
 
 /**
  * Ultra-high-accuracy, triple-engine optical scanner for Admission Passes:
@@ -30,35 +29,11 @@ import java.util.regex.Pattern
  * 3. Google ML Kit Text Recognition Engine: Reads text directly from SMS messages, email passes,
  *    physical passes, or mobile/desktop screens. Contextually parses labeled tokens (e.g.
  *    "TOKEN: 7K9X2", "Pass Code: 7K9X2", "Admission Token: 7K9X2", multiline pass cards),
- *    URLs, EP- codes, and Morse dot-dash sequences in real-time.
+ *    EventPass ticket URLs and complete Morse dot-dash sequences.
  */
 class MorseCodeAnalyzer(
     private val onCodeDetected: (String) -> Unit
 ) : ImageAnalysis.Analyzer {
-
-    companion object {
-        private val KEYBOARD_AND_STOPWORDS = setOf(
-            "SHIFT", "CTRL", "ALT", "CAPS", "LOCK", "ENTER", "SPACE", "TAB", "ESC", "DEL", "DELETE",
-            "BACK", "HOME", "PAGE", "PGUP", "PGDN", "INS", "INSERT", "END", "NUM", "PAUSE", "PRTSC",
-            "PRINT", "SCROLL", "FN", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10",
-            "F11", "F12", "WIN", "CMD", "OPT", "MENU", "PWR", "VOL", "MUTE", "UP", "DOWN", "LEFT",
-            "RIGHT", "HELP", "CLEAR", "ERASE", "TYPE", "KEY", "KEYS", "BOARD", "DELL", "ASUS",
-            "ACER", "APPLE", "LENOVO", "HP", "SONY", "INTEL", "RYZEN", "CORE", "SSD", "HDD", "USB",
-            "HDMI", "WIFI", "BLUETOOTH", "HELLO", "DEAR", "EVENT", "DETAILS", "VENUE", "DATE",
-            "TIME", "NOTES", "ENTRY", "DOOR", "STAFF", "PASS", "TICKET", "TOKEN", "MORSE", "CODE",
-            "ATTEND", "ATTENDEE", "CONFIRMED", "REGARDS", "TEAM", "ORGANIZING", "GRAND", "HALL",
-            "HOTEL", "CENTER", "CENTRE", "STREET", "AVENUE", "SUITE", "ROOM", "MAIN", "BALLROOM",
-            "STAGE", "PRESENT", "SCANNER", "SINGLE", "SYSTEM", "EMAIL", "PHONE", "OPTICAL", "YOUR",
-            "SHOW", "VALID", "UNTIL", "START", "EVENTPASS", "INVITE", "INVITATION", "JAN", "FEB",
-            "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC", "SUNDAY",
-            "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "PM", "AM", "GMT",
-            "UTC", "JUN", "JUL", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN", "YEAR", "CITY", "PARK",
-            "PLAZA", "ROAD", "BLVD", "LANE", "NORTH", "SOUTH", "EAST", "WEST", "VIEW", "CARD",
-            "CHECK", "VALID", "STATUS", "GUEST", "ADMIN", "ABOUT", "TOTAL", "SHARE", "SAVE",
-            "DRIVE", "PLEASE", "NUMBER", "HOURS", "HOUR", "MINS", "MINUTE", "NOON", "AMISSION",
-            "ADMISSION", "PASSES", "TICKETS", "TOKENS", "CODES"
-        )
-    }
 
     // Initialize Google ML Kit Barcode Scanner (Deep Neural Model)
     private val barcodeScanner = BarcodeScanning.getClient(
@@ -101,16 +76,6 @@ class MorseCodeAnalyzer(
     private var lastDetectedToken: String? = null
     @Volatile
     private var lastTokenTimestamp = 0L
-
-    private val labeledTokenPattern = Pattern.compile(
-        "(?i)(?:•|\\*|-+)?\\s*(?:admission\\s*token|admission\\s*pass|admission\\s*code|pass\\s*code|ticket\\s*code|entry\\s*code|pass\\s*token|ticket\\s*token|entry\\s*token|pass\\s*id|token|ticket|pass|code|ref)\\s*[:=#\\-–—]+\\s*([A-Za-z0-9\\-_]{3,16})"
-    )
-    private val labeledTokenNoColonPattern = Pattern.compile(
-        "(?i)(?:admission\\s*token|admission\\s*pass|admission\\s*code|pass\\s*code|ticket\\s*code|entry\\s*code|pass\\s*token|entry\\s*token|pass\\s*id|token|pass|code)\\s+([0-9A-Za-z]{4,8})\\b"
-    )
-    private val epPattern = Pattern.compile("(?i)\\b(EP-[A-Za-z0-9\\-_]{3,14})\\b")
-    private val ticketUrlPattern = Pattern.compile("(?i)(?:ticket|pass)/([A-Za-z0-9\\-_]{3,16})")
-    private val queryTokenPattern = Pattern.compile("(?i)[?&]token=([A-Za-z0-9\\-_]{3,16})")
 
     @SuppressLint("UnsafeOptInUsageError")
     override fun analyze(imageProxy: ImageProxy) {
@@ -271,153 +236,19 @@ class MorseCodeAnalyzer(
         return null
     }
 
-    private fun cleanExtractedToken(rawText: String): String {
-        val zxText = rawText.trim()
-        return when {
-            zxText.contains("/ticket/") -> zxText.substringAfter("/ticket/").substringBefore("?").substringBefore("/").trim()
-            zxText.contains("token=") -> zxText.substringAfter("token=").substringBefore("&").trim()
-            else -> zxText
-        }
-    }
+    private fun cleanExtractedToken(rawText: String): String =
+        PassCodeParser.parse(rawText).orEmpty()
 
-    private fun extractTokenFromRecognizedText(visionText: com.google.mlkit.vision.text.Text): String? {
-        val fullText = visionText.text
-
-        // 1. High-Precision Regex: "TOKEN: 7K9X2", "• Token: 7K9X2", "Pass Code: 7K9X2", "Admission Token: 7K9X2"
-        val tokenMatcher = labeledTokenPattern.matcher(fullText)
-        if (tokenMatcher.find()) {
-            val token = tokenMatcher.group(1)?.trim()
-            if (!token.isNullOrBlank() && token.length in 3..16 && !KEYBOARD_AND_STOPWORDS.contains(token.uppercase())) {
-                return token.uppercase()
-            }
-        }
-
-        // 1b. Labeled pattern without colon: "Admission Token 7K9X2", "Pass Code 7K9X2", "Token 7K9X2"
-        val noColonMatcher = labeledTokenNoColonPattern.matcher(fullText)
-        if (noColonMatcher.find()) {
-            val token = noColonMatcher.group(1)?.trim()
-            if (!token.isNullOrBlank() && token.length in 3..16 && !KEYBOARD_AND_STOPWORDS.contains(token.uppercase())) {
-                return token.uppercase()
-            }
-        }
-
-        // 2. Regex for EP- prefix tokens (e.g. EP-01-A9B2)
-        val epMatcher = epPattern.matcher(fullText)
-        if (epMatcher.find()) {
-            val epToken = epMatcher.group(1)?.trim()
-            if (!epToken.isNullOrBlank()) {
-                return epToken.uppercase()
-            }
-        }
-
-        // 3. Regex for ticket URLs (e.g. eventpass.app/ticket/7K9X2 or ?token=7K9X2)
-        val urlMatcher = ticketUrlPattern.matcher(fullText)
-        if (urlMatcher.find()) {
-            val urlToken = urlMatcher.group(1)?.trim()
-            if (!urlToken.isNullOrBlank() && urlToken.length in 3..16 && !KEYBOARD_AND_STOPWORDS.contains(urlToken.uppercase())) {
-                return urlToken.uppercase()
-            }
-        }
-        val queryMatcher = queryTokenPattern.matcher(fullText)
-        if (queryMatcher.find()) {
-            val queryToken = queryMatcher.group(1)?.trim()
-            if (!queryToken.isNullOrBlank() && queryToken.length in 3..16 && !KEYBOARD_AND_STOPWORDS.contains(queryToken.uppercase())) {
-                return queryToken.uppercase()
-            }
-        }
-
-        // 4. Contextual line scan (e.g. "ADMISSION TOKEN", "Pass Code:", or preceding word)
-        val allLines = visionText.textBlocks.flatMap { it.lines }
-        for (i in allLines.indices) {
-            val line = allLines[i].text.trim()
-            
-            // Check if line contains Morse pattern (e.g. "Morse: • — • • —" or "• — • •  — • — •")
-            val cleanMorse = line.replace(Regex("(?i)^.*?morse(?:\\s*code)?[:\\s=#\\-–—]*"), "").trim()
-            if (isMorseCodeLine(cleanMorse)) {
-                val decoded = MorseCodeHelper.morseToText(cleanMorse)
-                if (isValidTokenFormat(decoded)) {
-                    return decoded.uppercase()
-                }
-            }
-
-            // Check if line mentions token/ticket label
-            if (line.contains(Regex("(?i)\\b(?:admission\\s*token|admission\\s*pass|admission\\s*code|pass\\s*code|ticket\\s*code|entry\\s*code|token|ticket|pass\\s*token|admission|pass|code)\\b"))) {
-                // Try to find the token on the same line after the label
-                val cleanedLine = line.replace(Regex("(?i)^.*?\\b(?:admission\\s*token|admission\\s*pass|admission\\s*code|pass\\s*code|ticket\\s*code|entry\\s*code|token|ticket|pass\\s*token|admission|pass|code)[:\\s=#\\-–—]*"), "").trim()
-                val candidateWord = cleanedLine.split(Regex("[\\s,;()]+")).firstOrNull()?.trim()
-                if (candidateWord != null && isValidTokenFormat(candidateWord)) {
-                    return candidateWord.uppercase()
-                }
-                
-                // If label was alone or at the end of the line, check all words of the next line
-                if (i + 1 < allLines.size) {
-                    val nextLine = allLines[i + 1].text.trim()
-                    val nextWords = nextLine.split(Regex("[\\s,;()]+"))
-                    for (nw in nextWords) {
-                        if (isValidTokenFormat(nw.trim())) {
-                            return nw.trim().uppercase()
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Standalone token check: 4 to 8 chars, containing both digits and letters (e.g. "7K9X2", "M3P8", "EP92X")
-        for (block in visionText.textBlocks) {
-            for (line in block.lines) {
-                for (element in line.elements) {
-                    val word = element.text.trim()
-                    if (isValidTokenFormat(word)) {
-                        return word.trim('.', ',', ':', ';', '!', '?', '-', '_', '•', '—', '`', '\'', '"', '*', '#').uppercase()
-                    }
-                }
-            }
-        }
-
-        return null
-    }
-
-    /**
-     * Enforces token constraints:
-     * - Must be 4 to 8 characters long
-     * - Must match valid token alphabet ([0-9A-Z])
-     * - Must contain at least one digit AND at least one letter
-     * - Must not be a keyboard key or dictionary word
-     */
-    private fun isValidTokenFormat(candidate: String): Boolean {
-        val upper = candidate.uppercase().trim().trim('.', ',', ':', ';', '!', '?', '-', '_', '•', '—', '`', '\'', '"', '*', '#')
-        if (upper.length !in 4..8) return false
-        if (!upper.matches(Regex("^[0-9A-Z]{4,8}$"))) return false
-        if (!upper.any { it.isDigit() }) return false
-        if (!upper.any { it.isLetter() }) return false
-        if (KEYBOARD_AND_STOPWORDS.contains(upper)) return false
-        return true
-    }
-
-    private fun isMorseCodeLine(text: String): Boolean {
-        val clean = text.trim()
-        if (clean.length < 3) return false
-        if (clean.any { it in 'A'..'Z' || it in 'a'..'z' }) return false
-        val morseChars = clean.count { it == '•' || it == '—' || it == '.' || it == '-' || it == '_' || it == '/' || it == ' ' || it == '*' || it == '·' }
-        return morseChars.toFloat() / clean.length.toFloat() > 0.75f
-    }
+    private fun extractTokenFromRecognizedText(visionText: com.google.mlkit.vision.text.Text): String? =
+        PassCodeParser.parse(visionText.text)
 
     private fun deliverResult(rawCode: String, timestamp: Long) {
-        var cleanCode = rawCode.trim()
-
-        // If it's a morse string, translate to text
-        if (cleanCode.contains("•") || cleanCode.contains("—") || cleanCode.matches(Regex("^[.\\- /_~*·]+$"))) {
-            val decoded = MorseCodeHelper.morseToText(cleanCode)
-            if (decoded.isNotBlank()) {
-                cleanCode = decoded.trim()
-            }
-        }
-
-        if (cleanCode.isNotBlank() && (cleanCode != lastDetectedToken || (timestamp - lastTokenTimestamp > 1200))) {
-            lastDetectedToken = cleanCode
+        val code = PassCodeParser.parse(rawCode) ?: return
+        if (code != lastDetectedToken || timestamp - lastTokenTimestamp > 1200) {
+            lastDetectedToken = code
             lastTokenTimestamp = timestamp
             lastAnalyzedTimestamp = timestamp
-            onCodeDetected(cleanCode)
+            onCodeDetected(code)
         }
     }
 
